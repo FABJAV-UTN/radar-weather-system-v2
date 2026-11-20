@@ -2,23 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 import { aInputLocal, haceHoras } from '../utils/fechas';
 
-// Rangos de dBZ — rangos contiguos e inclusivos (fix bug 1 anterior).
-const DBZ_NIVELES = [
-  { min: 65, max: Infinity, label: '≥ 65',  desc: 'Tormenta extrema',  color: 'bg-purple-100 text-purple-700' },
-  { min: 51, max: 64,       label: '51–64', desc: 'Tormenta severa',   color: 'bg-red-100 text-red-700'       },
-  { min: 35, max: 50,       label: '35–50', desc: 'Lluvia intensa',    color: 'bg-orange-100 text-orange-700' },
-  { min: 20, max: 34,       label: '20–34', desc: 'Lluvia moderada',   color: 'bg-yellow-100 text-yellow-700' },
-  { min: 10, max: 19,       label: '10–19', desc: 'Lluvia débil',      color: 'bg-blue-100 text-blue-600'     },
-];
-
-function getDbzNivel(dbz_max) {
-  if (dbz_max == null || dbz_max < 10) return null;
-  for (const nivel of DBZ_NIVELES) {
-    if (dbz_max >= nivel.min && dbz_max <= nivel.max) return nivel;
-  }
-  return null;
-}
-
 const ESTADO_BADGE = {
   completado: 'bg-emerald-100 text-emerald-700',
   pendiente:  'bg-amber-100 text-amber-700',
@@ -302,13 +285,11 @@ export function Imagenes() {
                   <ThSortable col="fecha">Fecha/Hora</ThSortable>
                   <ThSortable col="origen">Origen</ThSortable>
                   <ThSortable col="estado">Estado</ThSortable>
-                  <ThSortable col="dbz">Nivel dBZ</ThSortable>
                   <th className="px-3 md:px-6 py-3 text-left font-semibold text-gray-600">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {imagenes.map((img) => {
-                  const dbz = getDbzNivel(img.dbz_max);
                   const tieneGeotiff = img.estado === 'completado';
 
                   return (
@@ -334,19 +315,6 @@ export function Imagenes() {
                         <span className={`badge ${ESTADO_BADGE[img.estado] || 'bg-gray-100 text-gray-600'}`}>
                           {img.estado}
                         </span>
-                      </td>
-
-                      <td className="px-3 md:px-6 py-4">
-                        {dbz ? (
-                          <div>
-                            <span className={`badge ${dbz.color}`}>
-                              {img.dbz_max != null ? `${Math.round(img.dbz_max)} dBZ` : dbz.label}
-                            </span>
-                            <p className="text-xs text-gray-400 mt-0.5 hidden sm:block">{dbz.desc}</p>
-                          </div>
-                        ) : (
-                          <span className="text-gray-300 text-xs">—</span>
-                        )}
                       </td>
 
                       <td className="px-3 md:px-6 py-4">
