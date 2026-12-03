@@ -1,0 +1,10 @@
+services:
+  db:
+    restart: unless-stopped
+  backend:
+    restart: unless-stopped
+    environment:
+      SCHEDULER_AUTOSTART: "true"
+      SCHEDULER_INTERVALO_SEGUNDOS: "120"
+  frontend:
+    restart: unless-stopped

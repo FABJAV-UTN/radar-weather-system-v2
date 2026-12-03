@@ -14,7 +14,7 @@ Arranque:
 """
 import logging
 import sys
-
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -23,6 +23,7 @@ from src.api.routers.imagenes import router as imagenes_router
 from src.api.routers.procesamiento import router as procesamiento_router
 from src.api.routers.admin import router as admin_router
 from src.config import settings
+from src.subsistema1 import scheduler
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -73,3 +74,15 @@ async def health_check() -> dict:
 @app.on_event("startup")
 async def on_startup() -> None:
     logger.info("Radar Weather System v2 iniciado. Docs: /docs")
+
+    # Autoarranque del procesamiento continuo (se activa por variable de entorno)
+    if os.getenv("SCHEDULER_AUTOSTART", "false").lower() in ("1", "true", "yes"):
+        try:
+            intervalo = int(os.getenv("SCHEDULER_INTERVALO_SEGUNDOS", "120"))
+            if intervalo < 120:
+                logger.warning("Intervalo %ds menor al mínimo; se usa 120s", intervalo)
+                intervalo = 120
+            scheduler.start(intervalo_segundos=intervalo)
+            logger.info("Scheduler autoiniciado (intervalo=%ds)", intervalo)
+        except Exception:
+            logger.exception("No se pudo autoiniciar el scheduler")
