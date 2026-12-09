@@ -28,7 +28,7 @@ import hashlib
 import io
 import logging
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -56,6 +56,9 @@ from src.subsistema1.ocr import extract_timestamp
 from src.subsistema1.rellenar import fill_gaps
 
 logger = logging.getLogger(__name__)
+
+# Cuánto puede adelantar el reloj del radar al nuestro (ver ajustar_fecha_a_descarga)
+TOLERANCIA_RELOJ = timedelta(minutes=10)
 
 
 @dataclass
@@ -246,6 +249,26 @@ async def _resolver_timestamp(
     )
 
 
+def ajustar_fecha_a_descarga(fecha: datetime, ahora: datetime) -> datetime:
+    """
+    Corrige el DÍA leído por OCR cuando no coincide con el de la descarga.
+
+    Solo para latest.gif, que muestra la imagen del momento. La hora del OCR se
+    respeta; el día se toma de la última vez que el reloj marcó esa hora. Caso
+    real: el 05/11/2026 el OCR leyó 08/11 durante todo el día (confunde 5 y 8).
+
+    Args:
+        fecha: fecha y hora leídas por OCR, en hora local.
+        ahora: momento de la descarga, en hora local.
+    """
+    corregida = datetime.combine(ahora.date(), fecha.time())
+    if corregida > ahora + TOLERANCIA_RELOJ:     # p. ej. 23:58 bajada a las 00:01
+        corregida -= timedelta(days=1)
+    if corregida != fecha:
+        logger.warning("Fecha OCR corregida con la de descarga: %s → %s", fecha, corregida)
+    return corregida
+
+
 def calcular_hash_raw(raw_bytes: bytes) -> str:
     """MD5 de los bytes originales. Mismo hash = mismo archivo físico."""
     return hashlib.md5(raw_bytes).hexdigest()
@@ -368,6 +391,9 @@ async def ejecutar_pipeline_url(
                 ingesta.fecha_hora,
                 "url",
             )
+            if target_url == settings.radar_url:
+                ahora = fecha_intento + timedelta(hours=settings.radar_timezone_offset_hours)
+                fecha_hora_final = ajustar_fecha_a_descarga(fecha_hora_final, ahora)
         except Exception:
             archivo_rechazado = ingesta.raw_bytes
             raise

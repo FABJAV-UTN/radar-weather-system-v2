@@ -201,6 +201,9 @@ def test_decidir_mueve_solo_con_dos_testigos():
 
 def test_decidir_ignora_ruido():
     assert geo.decidir_corrimiento("consistente", (2.0, 1.0)) == ("nominal_consistente", (0.0, 0.0))
+    # Falsas correcciones vistas en la base (09/12/2026): no tienen que mover la imagen
+    for corr in [(3.0, 0.5), (3.0, 2.0), (0.5, -3.0)]:
+        assert geo.decidir_corrimiento("consistente", corr) == ("nominal_consistente", (0.0, 0.0))
 
 
 # ── Clutter, reproyección, salida ─────────────────────────────────────────────

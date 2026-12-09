@@ -17,7 +17,7 @@ Camino robusto (imagen con variante calibrada):
   capa 1    template_a_dbz / mascara_dbz / elegir_umbral   (solo ecos >= 35 dBZ)
   capa 2    buscar_en_ventana                              (±25 px de lo esperado)
   capa 4    combinar_corrimientos                          (dos templates = dos testigos)
-  capa 3+5  decidir_corrimiento                            (mover solo con 2 testigos y > 3 px)
+  capa 3+5  decidir_corrimiento                            (mover solo con 2 testigos y > 5 px)
   luego     mascara_ecos_fijos (molde de días secos + corrimiento) → _apply_dbz_filters
             → reproyectar (nearest) → GeoTIFF con etiquetas GEO_*
             Los ecos fijos NO se borran. La máscara se recupera cuando hace falta
@@ -900,7 +900,9 @@ UMBRAL_DBZ_RESPALDO: int = 10     # si la forma fuerte del template no alcanza
 MIN_PX_MASCARA: int = 150         # por debajo, la forma no es reconocible
 VENTANA_PX: int = 25              # ~18 km; cubre de sobra el jitter de recorte
 TOL_TEMPLATES_PX: float = 4.0     # σ de cada template en 45 frames intactos <= 2,7 px
-RUIDO_PX: float = 3.0             # corrimiento menor = ruido del matching
+# Corrimiento menor = ruido del matching. Con 3 px, unas 900 de 19.000 imágenes se
+# movieron sin estar corridas, casi todas entre 3 y 5 px (bitácora 09/12/2026).
+RUIDO_PX: float = 5.0
 SCORE_MIN: float = 0.10           # el eco es ralo: mediana del score ~0,2
 TOL_COLOR_TEMPLATE: float = 30.0  # distancia RGB máx. para asignar dBZ al template
 CRS_SALIDA: str | None = "EPSG:3857"  # D1 pendiente: None = AEQD nativo, sin remuestreo
