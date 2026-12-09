@@ -18,15 +18,18 @@ Camino robusto (imagen con variante calibrada):
   capa 2    buscar_en_ventana                              (±25 px de lo esperado)
   capa 4    combinar_corrimientos                          (dos templates = dos testigos)
   capa 3+5  decidir_corrimiento                            (mover solo con 2 testigos y > 3 px)
-  luego     mascara_clutter (posición REAL) → _apply_dbz_filters → reproyectar (nearest)
-            → GeoTIFF con etiquetas GEO_*
+  luego     mascara_ecos_fijos (molde de días secos + corrimiento) → _apply_dbz_filters
+            → reproyectar (nearest) → GeoTIFF con etiquetas GEO_*
+            Los ecos fijos NO se borran. La máscara se recupera cuando hace falta
+            con mascara_de_geotiff(), a partir de las etiquetas del TIF.
 
 Camino legado (tamaño sin variante calibrada, p. ej. el banco de imágenes
 irregulares): template matching en cascada de siempre (_geolocalizar_legado),
 con el resultado MARCADO como "legado_sin_calibrar".
 
 IMPORTANTE: El GeoTIFF de salida tiene 1 banda (uint8) con valores dBZ
-(0=NoData, 10-80=niveles de precipitación) y Color Table.
+(0=NoData, 10-80=niveles de precipitación) y Color Table. No agregar la máscara
+como segunda banda: QGIS pasa a mostrarlo como RGB y se pierde la paleta.
 """
 import io
 import json
@@ -45,6 +48,7 @@ from rasterio.transform import Affine
 from rasterio.warp import Resampling, calculate_default_transform, reproject
 
 from src.config import settings
+from src.subsistema1.clutter import cargar_mascara, desplazar
 
 logger = logging.getLogger(__name__)
 
@@ -1209,6 +1213,48 @@ def mascara_clutter(
     return mask
 
 
+def mascara_ecos_fijos(
+    shape: tuple[int, ...],
+    templates: list[TemplateEco] | tuple[TemplateEco, ...],
+    geometria: Geometria,
+    corrimiento: tuple[float, float],
+    template_dir: str | None = None,
+) -> tuple[np.ndarray, str]:
+    """(máscara bool (H, W), origen) de los ecos fijos de esta imagen.
+
+    origen = "molde" si la variante tiene su molde de días secos. Si no lo
+    tiene, se marca al menos la forma de los templates (origen = "templates").
+    """
+    molde = cargar_mascara(template_dir or str(settings.template_dir), *shape[:2])
+    if molde is None:
+        return mascara_clutter(shape, templates, geometria, corrimiento), "templates"
+    return desplazar(molde, corrimiento), "molde"
+
+
+def mascara_de_geotiff(src: rasterio.DatasetReader) -> np.ndarray | None:
+    """Máscara bool de ecos fijos en la MISMA grilla de un GeoTIFF ya exportado.
+
+    Se rearma con las etiquetas GEO_VARIANTE y GEO_CORRIMIENTO_PX, así que
+    sirve también para los TIF anteriores al molde, sin reprocesarlos.
+    Devuelve None si el TIF no tiene variante calibrada o no hay molde para ella.
+    """
+    etiquetas = src.tags()
+    directorio = str(settings.template_dir)
+    geometria = _geometrias_cache(directorio).get(etiquetas.get("GEO_VARIANTE", ""))
+    if geometria is None:
+        return None
+    molde = cargar_mascara(directorio, geometria.alto, geometria.ancho)
+    if molde is None:
+        return None
+    dc, dr = (float(v) for v in etiquetas["GEO_CORRIMIENTO_PX"].split(","))
+    salida = np.zeros(src.shape, dtype=np.uint8)
+    reproject(source=desplazar(molde, (dc, dr)).astype(np.uint8), destination=salida,
+              src_transform=geometria.transform(dc, dr), src_crs=geometria.crs,
+              dst_transform=src.transform, dst_crs=src.crs,
+              resampling=Resampling.nearest)
+    return salida.astype(bool)
+
+
 def reproyectar(
     dbz: np.ndarray,
     transform: Affine,
@@ -1250,7 +1296,7 @@ def geolocalizar(
 
     1. Elegir la variante calibrada por tamaño exacto. Si no hay → legado marcado.
     2. Estimar el corrimiento con los dos templates (ventana, >=35 dBZ, testigos).
-    3. Borrar el clutter en su posición real y aplicar los filtros de siempre.
+    3. Marcar los ecos fijos (molde + corrimiento). No se borra ningún dBZ.
     4. Transform AEQD de la variante (+ corrimiento) y reproyectar a crs_salida.
     5. GeoTIFF 1 banda dBZ + Color Table + etiquetas GEO_*.
 
@@ -1277,8 +1323,8 @@ def geolocalizar(
     logger.info("Geo robusta: variante=%s estado=%s corrimiento=%s score=%.3f",
                 geometria.nombre, estado_geo, corr, score)
 
-    clutter = mascara_clutter(dbz_map.shape, templates, geometria, corr)
-    export = _apply_dbz_filters(dbz_map, clutter)
+    clutter, origen_mascara = mascara_ecos_fijos(dbz_map.shape, templates, geometria, corr)
+    export = _apply_dbz_filters(dbz_map)     # sin máscara: los ecos fijos no se borran
 
     dbz_out, t_out, crs_out = reproyectar(export, geometria.transform(*corr),
                                           geometria.crs, crs_salida)
@@ -1289,6 +1335,7 @@ def geolocalizar(
         "GEO_CORRIMIENTO_PX": f"{corr[0]:+.1f},{corr[1]:+.1f}",
         "GEO_UMBRAL_DBZ": str(umbral),
         "GEO_CRS_NATIVO": geometria.crs.to_proj4(),
+        "ECOS_FIJOS": f"conservados ({origen_mascara})",
     }
     return GeoResultado(
         geotiff_bytes=dbz_array_to_geotiff_bytes(dbz_out, t_out, crs_out, etiquetas_geo=etiquetas),
