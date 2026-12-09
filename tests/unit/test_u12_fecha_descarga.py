@@ -17,6 +17,9 @@ from src.subsistema1.orquestador import ajustar_fecha_a_descarga
     # el DACC dejó de actualizar hace horas: la imagen vieja conserva su hora
     (dt(2026, 12, 9, 8, 56), dt(2026, 12, 9, 13, 0), dt(2026, 12, 9, 8, 56)),
     (dt(2026, 12, 8, 20, 0), dt(2026, 12, 9, 6, 0), dt(2026, 12, 8, 20, 0)),
+    # hora mal leída: no se puede arreglar cambiando el día, queda como estaba
+    (dt(2026, 12, 9, 10, 40), dt(2026, 12, 9, 10, 2), dt(2026, 12, 9, 10, 40)),
+    (dt(2026, 11, 2, 5, 42), dt(2026, 11, 2, 2, 45), dt(2026, 11, 2, 5, 42)),
 ])
 def test_ajustar_fecha(ocr, ahora, esperada):
     assert ajustar_fecha_a_descarga(ocr, ahora) == esperada

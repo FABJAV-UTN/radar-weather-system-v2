@@ -59,6 +59,8 @@ logger = logging.getLogger(__name__)
 
 # Cuánto puede adelantar el reloj del radar al nuestro (ver ajustar_fecha_a_descarga)
 TOLERANCIA_RELOJ = timedelta(minutes=10)
+# El día se corrige solo si, con esa hora, la imagen queda así de cerca de la descarga
+MAX_DIFERENCIA_DIA = timedelta(hours=2)
 
 
 @dataclass
@@ -264,6 +266,8 @@ def ajustar_fecha_a_descarga(fecha: datetime, ahora: datetime) -> datetime:
     corregida = datetime.combine(ahora.date(), fecha.time())
     if corregida > ahora + TOLERANCIA_RELOJ:     # p. ej. 23:58 bajada a las 00:01
         corregida -= timedelta(days=1)
+    if abs(ahora - corregida) > MAX_DIFERENCIA_DIA:
+        return fecha     # no es solo el día (hora mal leída o radar detenido): no tocar
     if corregida != fecha:
         logger.warning("Fecha OCR corregida con la de descarga: %s → %s", fecha, corregida)
     return corregida
