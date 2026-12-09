@@ -67,3 +67,10 @@ def test_u10_sin_raw_o_inexistente_no_toca_nada(registro, imagen_id):
     with pytest.raises(ValueError):
         asyncio.run(orquestador.reprocesar_imagen(imagen_id, session=None))
     assert eventos == []
+
+
+def test_u10_posicion_normal_es_la_de_una_imagen_sin_mover():
+    """--movidas compara contra el transform que guarda el pipeline (valor visto en la base)."""
+    from src.scripts.reprocesar import posicion_normal
+
+    assert "-7866445.60" in posicion_normal() and "-3661983.43" in posicion_normal()

@@ -201,10 +201,14 @@ class ImagenRadarRepository:
         self,
         desde: datetime,
         hasta: datetime,
+        posicion_normal: str | None = None,
     ) -> list[tuple[int, datetime, str]]:
         """
         (id, fecha_hora, estado) de las imágenes del rango que conservan su
         raw_data, ordenadas por fecha_hora. No carga los binarios.
+
+        Con posicion_normal (un transform_affine), solo las del scheduler que
+        quedaron en otra posición.
         """
         stmt = (
             select(ImagenRadar.id, ImagenRadar.fecha_hora, ImagenRadar.estado)
@@ -213,6 +217,9 @@ class ImagenRadarRepository:
             .where(ImagenRadar.raw_data.is_not(None))
             .order_by(ImagenRadar.fecha_hora.asc(), ImagenRadar.id.asc())
         )
+        if posicion_normal is not None:
+            stmt = (stmt.where(ImagenRadar.origen == "url")
+                    .where(ImagenRadar.transform_affine != posicion_normal))
         result = await self._session.execute(stmt)
         return [tuple(fila) for fila in result.all()]
 
