@@ -5,7 +5,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 import rasterio
+from PIL import Image
 
+from src.api.vista_dbz import geotiff_a_vista
 from src.subsistema1 import clutter
 from src.subsistema1 import geolocalizar as geo
 
@@ -57,6 +59,15 @@ def test_la_mascara_recuperada_calza_con_el_tif(molde, geolocalizar_nativo, corr
     r = geolocalizar_nativo(dbz, corr=corr, crs_salida=crs)
     with rasterio.open(io.BytesIO(r.geotiff_bytes)) as src:
         assert np.array_equal(src.read(1) > 0, geo.mascara_de_geotiff(src))
+
+
+def test_vista_marca_los_ecos_fijos_con_128(molde, geolocalizar_nativo):
+    dbz = np.full((ALTO, ANCHO), 45, np.int32)
+    dbz[:, :100] = 0                                    # sin eco: queda en 0 aunque haya molde
+    vista = geotiff_a_vista(geolocalizar_nativo(dbz).geotiff_bytes)
+    png = np.array(Image.open(io.BytesIO(vista.png)))
+    assert vista.tiene_ecos_fijos
+    assert np.array_equal(png, np.where(dbz == 0, 0, np.where(molde, 45 + 128, 45)))
 
 
 def test_tif_sin_variante_no_tiene_mascara():

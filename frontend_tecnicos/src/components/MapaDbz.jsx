@@ -21,13 +21,13 @@ const FONDO = {
 const FILTRO_FONDO = 'grayscale(70%) brightness(1.05)';
 const VISTA_INICIAL = { centro: [-34.6, -68.5], zoom: 7 };
 
-export function MapaDbz({ datos, activos, opacidad }) {
+export function MapaDbz({ datos, activos, ocultarEcosFijos, opacidad }) {
   const divRef = useRef(null);
   const mapaRef = useRef(null);
   const capaRef = useRef(null);
   const encuadrado = useRef(false);
   const canvas = useMemo(() => document.createElement('canvas'), []);
-  const lut = useMemo(() => construirLUT(activos), [activos]);
+  const lut = useMemo(() => construirLUT(activos, ocultarEcosFijos), [activos, ocultarEcosFijos]);
 
   // Mapa, fondo y límite provincial: una sola vez
   useEffect(() => {

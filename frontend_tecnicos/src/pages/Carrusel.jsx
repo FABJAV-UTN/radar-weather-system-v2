@@ -44,9 +44,9 @@ function useCacheCuadros() {
 
 // ── Componentes ───────────────────────────────────────────────────────────────
 
-function VisorDbz({ datos, activos }) {
+function VisorDbz({ datos, activos, ocultarEcosFijos }) {
   const canvasRef = useRef(null);
-  const lut = useMemo(() => construirLUT(activos), [activos]);
+  const lut = useMemo(() => construirLUT(activos, ocultarEcosFijos), [activos, ocultarEcosFijos]);
   const { contenedorRef, vista, acercar, reiniciar, eventos, estiloContenido } = useZoomPan();
 
   // Repinta al cambiar de cuadro o de niveles visibles; el zoom se conserva.
@@ -171,6 +171,8 @@ export function Carrusel() {
   const [buscado, setBuscado] = useState(false);
   const [modo, setModo] = useState('mapa');        // 'mapa' | 'imagen'
   const [opacidad, setOpacidad] = useState(0.8);
+  // Arranca apagado: ocultar por defecto podría tapar una tormenta sobre la montaña.
+  const [ocultarEcosFijos, setOcultarEcosFijos] = useState(false);
   const { obtener, vaciar } = useCacheCuadros();
 
   const rangoValido = Boolean(desde && hasta && desde <= hasta);
@@ -314,6 +316,18 @@ export function Carrusel() {
                   </button>
                 ))}
               </div>
+              <button
+                onClick={() => setOcultarEcosFijos((v) => !v)}
+                aria-pressed={ocultarEcosFijos}
+                title="Oculta la zona donde siempre hay eco (cordillera y otros). Si llueve ahí, esa lluvia tampoco se ve."
+                className={`rounded-md border-2 border-celeste px-3 py-1.5 text-sm font-semibold
+                            ${ocultarEcosFijos ? 'bg-celeste text-white' : 'bg-white text-celeste'}`}
+              >
+                ⛰️ {ocultarEcosFijos ? 'Mostrar ecos fijos' : 'Ocultar ecos fijos'}
+              </button>
+              {ocultarEcosFijos && datos && !datos.tieneEcosFijos && (
+                <span className="text-xs text-amber-700">Esta imagen no tiene mapa de ecos fijos.</span>
+              )}
               {modo === 'mapa' && (
                 <label className="flex items-center gap-2 text-xs text-gray-500">
                   Opacidad del radar
@@ -323,8 +337,8 @@ export function Carrusel() {
               )}
             </div>
             {modo === 'mapa'
-              ? <MapaDbz datos={datos} activos={activos} opacidad={opacidad} />
-              : <VisorDbz datos={datos} activos={activos} />}
+              ? <MapaDbz datos={datos} activos={activos} ocultarEcosFijos={ocultarEcosFijos} opacidad={opacidad} />
+              : <VisorDbz datos={datos} activos={activos} ocultarEcosFijos={ocultarEcosFijos} />}
             <Controles
               indice={indice}
               total={cuadros.length}

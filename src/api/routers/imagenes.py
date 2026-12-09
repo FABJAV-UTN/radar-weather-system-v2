@@ -268,8 +268,10 @@ async def descargar_geotiff(
         200: {
             "content": {"image/png": {}},
             "description": (
-                "PNG en gris (8 bits): el valor de cada píxel es el dBZ (0 = sin dato). "
-                "Header X-Limites: oeste,sur,este,norte en grados (para el mapa)."
+                "PNG en gris (8 bits): el valor de cada píxel es el dBZ (0 = sin dato); "
+                "si cae en zona de eco fijo, dBZ + 128. "
+                "Header X-Limites: oeste,sur,este,norte en grados (para el mapa). "
+                "Header X-Ecos-Fijos: 1 si la imagen tiene máscara de ecos fijos, 0 si no."
             ),
         },
         404: {"description": "Imagen no encontrada o GeoTIFF no disponible."},
@@ -294,7 +296,7 @@ async def vista_dbz(
     vista = geotiff_a_vista(geotiff)
     # Sin caché HTTP: el contenido cambia si la imagen se reprocesa.
     # El carrusel ya guarda los cuadros en memoria mientras está abierto.
-    headers = {"Cache-Control": "no-store"}
+    headers = {"Cache-Control": "no-store", "X-Ecos-Fijos": str(int(vista.tiene_ecos_fijos))}
     if vista.limites is not None:
         headers["X-Limites"] = ",".join(str(v) for v in vista.limites)
     return Response(content=vista.png, media_type="image/png", headers=headers)

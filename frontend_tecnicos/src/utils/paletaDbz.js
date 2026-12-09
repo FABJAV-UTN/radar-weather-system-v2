@@ -21,17 +21,22 @@ export const NIVELES_DBZ = [
   { dbz: 80, rgb: [211, 211, 211] },
 ];
 
+// El backend le suma esto al dBZ de los píxeles en zona de eco fijo (src/api/vista_dbz.py)
+const MARCA_ECO_FIJO = 128;
+
 export const rgbCss = ([r, g, b]) => `rgb(${r}, ${g}, ${b})`;
 
 /**
  * Tabla de búsqueda valor dBZ → RGBA (256 entradas × 4 bytes).
  * Los niveles que no están en `activos` y el 0 (sin dato) quedan transparentes.
+ * Con `ocultarEcosFijos`, también los píxeles marcados como eco fijo.
  */
-export function construirLUT(activos) {
+export function construirLUT(activos, ocultarEcosFijos = false) {
   const lut = new Uint8ClampedArray(256 * 4);
   for (const { dbz, rgb } of NIVELES_DBZ) {
     if (!activos.has(dbz)) continue;
     lut.set([...rgb, 255], dbz * 4);
+    if (!ocultarEcosFijos) lut.set([...rgb, 255], (dbz + MARCA_ECO_FIJO) * 4);
   }
   return lut;
 }

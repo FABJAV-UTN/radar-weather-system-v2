@@ -218,11 +218,13 @@ export const api = {
     request(`/imagenes/serie?${new URLSearchParams({ desde, hasta })}`),
 
   // Carrusel: valores dBZ de un cuadro → { ancho, alto, valores: Uint8Array, limites }
+  // valores: dBZ, o dBZ + 128 si el píxel cae en zona de eco fijo (ver paletaDbz.js)
   // limites = [oeste, sur, este, norte] en grados (null si el TIF no está georreferenciado)
   obtenerVistaDbz: async (id, signal = null) => {
     const response = await requestBinario(`/imagenes/${id}/vista`, signal);
     const limites = response.headers.get('X-Limites')?.split(',').map(Number) ?? null;
-    return { ...(await pngADbz(await response.blob())), limites };
+    const tieneEcosFijos = response.headers.get('X-Ecos-Fijos') === '1';
+    return { ...(await pngADbz(await response.blob())), limites, tieneEcosFijos };
   },
 
   // FIX: el filename se lee del header Content-Disposition que envía el backend,
